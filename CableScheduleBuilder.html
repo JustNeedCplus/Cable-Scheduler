@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cable Schedule</title>
+<style>
+:root {
+    --win-bg: #d4d0c8;
+    --win-title: #0a246a;
+    --win-title-text: #ffffff;
+    --win-select: #0a246a;
+    --win-select-text: #ffffff;
+    --win-field: #ffffff;
+    --win-highlight: #ffffff;
+    --win-dark: #404040;
+    --win-shadow: #808080;
+    --win-face: #d4d0c8;
+    --fail-bg: #ffc7ce;
+    --fail-text: #9c0006;
+    --warn-bg: #fff3cd;
+    --ok-bg: #c6efce;
+    --ok-text: #006100;
+    --mv-bg: #e8d5f5;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+    font-family: Tahoma, "MS Sans Serif", Arial, sans-serif;
+    font-size: 11px;
+    background: var(--win-bg);
+    color: #000;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+}
+
+/* ── Title Bar ── */
+#titleBar {
+    background: linear-gradient(to right, #0a246a, #3a6ea5);
+    color: white;
+    padding: 3px 8px;
+    font-weight: bold;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+}
+#titleBar span { font-size: 11px; font-weight: normal; opacity: 0.85; }
+
+/* ── Menu Bar ── */
+#menuBar {
+    background: var(--win-bg);
+    border-bottom: 1px solid var(--win-shadow);
+    display: flex;
+    padding: 1px 4px;
+    gap: 0;
+    min-height: 22px;
+    align-items: center;
+}
+.menu-item {
+    padding: 2px 8px;
+    cursor: default;
+    position: relative;
+}
+.menu-item:hover {
+    background: var(--win-select);
+    color: var(--win-select-text);
+}
+
+/* ── Toolbar ── */
+#toolbar {
+    background: var(--win-bg);
+    border-bottom: 1px solid var(--win-shadow);
+    display: flex;
+    padding: 2px 4px;
+    gap: 3px;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 30px;
+}
+.tb-btn {
+    background: var(--win-face);
+    border-top: 1px solid var(--win-highlight);
+    border-left: 1px solid var(--win-highlight);
+    border-right: 1px solid var(--win-dark);
+    border-bottom: 1px solid var(--win-dark);
+    padding: 2px 10px;
+    cursor: default;
+    font-size: 11px;
+    font-family: Tahoma, sans-serif;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+}
+.tb-btn:active, .tb-btn.active {
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-highlight);
+    border-bottom: 1px solid var(--win-highlight);
+}
+.tb-btn:hover { background: #e0dcd4; }
+.tb-sep { width: 1px; height: 20px; background: var(--win-shadow); margin: 0 4px; }
+.tb-info {
+    margin-left: auto;
+    display: flex;
+    gap: 12px;
+    font-size: 10px;
+    color: #444;
+    align-items: center;
+}
+.tb-info b { color: #0a246a; }
+
+/* ── Tabs ── */
+#tabBar {
+    display: flex;
+    padding: 4px 6px 0;
+    gap: 0;
+    background: var(--win-bg);
+}
+.tab {
+    padding: 3px 14px;
+    cursor: default;
+    border: 1px solid var(--win-shadow);
+    border-bottom: none;
+    background: #c8c4bc;
+    margin-right: -1px;
+    font-size: 11px;
+    position: relative;
+    top: 1px;
+}
+.tab.active {
+    background: var(--win-field);
+    border-bottom: 1px solid var(--win-field);
+    font-weight: bold;
+    z-index: 2;
+}
+.tab:hover:not(.active) { background: #dcd8d0; }
+
+/* ── Project Banner ── */
+#projectBanner {
+    background: #fffde0;
+    border-bottom: 1px solid #e0d870;
+    padding: 3px 10px;
+    font-size: 10px;
+    display: none;
+}
+#projectBanner b { color: #0a246a; }
+
+/* ── Filter Bar ── */
+#filterBar {
+    background: var(--win-bg);
+    border-bottom: 1px solid var(--win-shadow);
+    display: flex;
+    padding: 3px 6px;
+    gap: 6px;
+    align-items: center;
+}
+#filterBar label { font-size: 10px; color: #444; }
+#filterBar input, #filterBar select {
+    font-family: Tahoma, sans-serif;
+    font-size: 11px;
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-highlight);
+    border-bottom: 1px solid var(--win-highlight);
+    padding: 1px 4px;
+    height: 20px;
+    background: var(--win-field);
+}
+#filterSearch { width: 180px; }
+
+/* ── Content Area ── */
+#content {
+    flex: 1;
+    overflow: hidden;
+    background: var(--win-field);
+    border: 1px solid var(--win-shadow);
+    margin: 0 4px;
+    position: relative;
+}
+.view { display: none; width: 100%; height: 100%; overflow: auto; }
+.view.active { display: block; }
+
+/* ── Table ── */
+#cableTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+#cableTable thead { position: sticky; top: 0; z-index: 10; }
+#cableTable th {
+    background: #e8e4dc;
+    border: 1px solid var(--win-shadow);
+    border-top: 1px solid var(--win-highlight);
+    border-left: 1px solid var(--win-highlight);
+    padding: 3px 5px;
+    cursor: default;
+    white-space: nowrap;
+    text-align: center;
+    font-weight: bold;
+    font-size: 10px;
+    position: sticky;
+    top: 0;
+}
+#cableTable th:hover { background: #d0ccc4; }
+#cableTable th .sort-arrow { font-size: 8px; margin-left: 2px; color: #666; }
+#cableTable td {
+    border: 1px solid #ddd;
+    padding: 2px 5px;
+    white-space: nowrap;
+    cursor: default;
+}
+#cableTable tr:nth-child(even) { background: #f8f7f4; }
+#cableTable tr:hover { background: #d8e8f8; }
+#cableTable tr.selected { background: var(--win-select); color: var(--win-select-text); }
+#cableTable tr.selected td { border-color: #183d6e; }
+.mv-row { background: var(--mv-bg) !important; }
+.vd-fail td.vd-cell { background: var(--fail-bg); color: var(--fail-text); font-weight: bold; }
+.ccc-fail td.ccc-cell { background: var(--fail-bg); color: var(--fail-text); font-weight: bold; }
+
+/* Editable cell */
+#cableTable td.editable { cursor: text; }
+#cableTable td.editable:hover { background: #ffffcc; }
+#cableTable td input, #cableTable td select {
+    width: 100%;
+    border: 1px solid #0078d7;
+    padding: 1px;
+    font-size: 10px;
+    font-family: Tahoma, sans-serif;
+    background: #fffff0;
+}
+
+/* Totals row */
+.totals-row { background: #e8e8e0 !important; font-weight: bold; }
+.totals-row td { border-top: 2px solid #888; }
+
+/* ── Summary View ── */
+#summaryView { padding: 15px; }
+.summary-cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 15px; }
+.summary-card {
+    background: #f0f4fa;
+    border: 1px solid #b0c4de;
+    padding: 10px 16px;
+    min-width: 140px;
+    text-align: center;
+}
+.summary-card .val { font-size: 22px; font-weight: bold; color: #0a246a; }
+.summary-card .label { font-size: 10px; color: #555; margin-top: 2px; }
+.summary-table { border-collapse: collapse; margin: 10px 0; font-size: 10px; }
+.summary-table th {
+    background: #1F4E79;
+    color: white;
+    padding: 4px 8px;
+    text-align: center;
+}
+.summary-table td { border: 1px solid #ccc; padding: 3px 8px; }
+.summary-table tr:nth-child(even) { background: #f0f4f8; }
+h2.section { color: #0a246a; font-size: 13px; margin: 15px 0 6px; border-bottom: 1px solid #b0c4de; padding-bottom: 3px; }
+
+/* ── Standards View ── */
+#standardsView { padding: 15px; }
+
+/* ── Tools View ── */
+#toolsView { padding: 15px; }
+.tool-section {
+    background: var(--win-bg);
+    border: 1px solid var(--win-shadow);
+    padding: 10px;
+    margin-bottom: 12px;
+}
+.tool-section h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: #0a246a;
+}
+.tool-section label { display: inline-block; width: 140px; font-size: 10px; }
+.tool-section input, .tool-section select {
+    font-family: Tahoma, sans-serif;
+    font-size: 11px;
+    border: 1px inset;
+    padding: 1px 4px;
+    height: 20px;
+    width: 120px;
+    margin-bottom: 4px;
+}
+.tool-section .tb-btn { display: inline-flex; margin-top: 6px; }
+.calc-result {
+    background: #1a1a2e;
+    color: #00ff00;
+    font-family: "Menlo", "Consolas", monospace;
+    font-size: 11px;
+    padding: 8px;
+    margin-top: 8px;
+    white-space: pre;
+    min-height: 60px;
+}
+
+/* ── Status Bar ── */
+#statusBar {
+    background: var(--win-bg);
+    border-top: 1px solid var(--win-shadow);
+    display: flex;
+    padding: 2px 4px;
+    gap: 2px;
+    min-height: 20px;
+    align-items: center;
+}
+.status-panel {
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-highlight);
+    border-bottom: 1px solid var(--win-highlight);
+    padding: 1px 8px;
+    font-size: 10px;
+    white-space: nowrap;
+}
+.status-panel:first-child { flex: 1; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Title Bar -->
+<div id="titleBar">
+    Cable Schedule -
+    <span>AS/NZS 3008 Cable Sizing</span>
+</div>
+
+<!-- Menu Bar -->
+<div id="menuBar">
+    <div class="menu-item" onclick="doImport()">Open EL List</div>
+    <div class="menu-item" onclick="exportCSV()">Export CSV</div>
+    <div class="menu-item" onclick="exportExcel()">Export Excel</div>
+    <div class="menu-item" onclick="exportHTML()">Export Report</div>
+</div>
+
+<!-- Toolbar -->
+<div id="toolbar">
+    <div class="tb-btn" onclick="doImport()">Open</div>
+    <div class="tb-sep"></div>
+    <div class="tb-btn" onclick="addItem()">Add</div>
+    <div class="tb-btn" onclick="deleteSelected()">Delete</div>
+    <div class="tb-sep"></div>
+    <div class="tb-btn" onclick="resizeAll()">Resize All</div>
+    <div class="tb-sep"></div>
+    <div class="tb-btn" onclick="showBulk()">Bulk Edit</div>
+    <div class="tb-sep"></div>
+    <div class="tb-btn" onclick="exportExcel()">Export</div>
+    <div class="tb-info" id="toolbarInfo"></div>
+</div>
+
+<!-- Tab Bar -->
+<div id="tabBar">
+    <div class="tab active" data-tab="table" onclick="switchTab('table')">Cable Schedule</div>
+    <div class="tab" data-tab="summary" onclick="switchTab('summary')">Summary</div>
+    <div class="tab" data-tab="standards" onclick="switchTab('standards')">AS/NZS 3008</div>
+    <div class="tab" data-tab="tools" onclick="switchTab('tools')">Tools</div>
+</div>
+
+<!-- Project Banner -->
+<div id="projectBanner"></div>
+
+<!-- Filter Bar -->
+<div id="filterBar">
+    <label>Search:</label>
+    <input type="text" id="filterSearch" placeholder="Tag or description..." oninput="applyFilters()">
+    <label>Area:</label>
+    <select id="filterArea" onchange="applyFilters()"><option value="">All</option></select>
+    <label>SWB:</label>
+    <select id="filterSwb" onchange="applyFilters()"><option value="">All</option></select>
+    <label>Voltage:</label>
+    <select id="filterVoltage" onchange="applyFilters()"><option value="">All</option></select>
+    <label>Size:</label>
+    <select id="filterSize" onchange="applyFilters()"><option value="">All</option></select>
+    <label>Issues:</label>
+    <select id="filterIssue" onchange="applyFilters()">
+        <option value="">All</option>
+        <option value="vd_fail">VD Fail</option>
+        <option value="ccc_fail">CCC Fail</option>
+        <option value="any_fail">Any Issue</option>
+    </select>
+</div>
+
+<!-- Content -->
+<div id="content">
+    <!-- Table View -->
+    <div class="view active" id="tableView">
+        <table id="cableTable">
+            <thead><tr>
+                <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                <th onclick="sortBy('cable_id')">Cable ID <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('tag')">Tag <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('description')">Description <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('area')">Area <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('cable_from')">From <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('cable_to')">To <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('voltage')">V <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('motor_kw')">kW <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('motor_current')">FLC(A) <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('cores')">Cores</th>
+                <th onclick="sortBy('cable_mm2')">mm² <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('cable_length')">Length(m) <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('install_method')">Install</th>
+                <th onclick="sortBy('derating_factor')">Derating</th>
+                <th onclick="sortBy('ccc_derated')">CCC(A)</th>
+                <th onclick="sortBy('vd_percent')">VD% <span class="sort-arrow"></span></th>
+                <th onclick="sortBy('total_cost')">Cost($) <span class="sort-arrow"></span></th>
+                <th>Notes</th>
+            </tr></thead>
+            <tbody id="cableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Summary View -->
+    <div class="view" id="summaryView"></div>
+
+    <!-- Standards View -->
+    <div class="view" id="standardsView"></div>
+
+    <!-- Tools View -->
+    <div class="view" id="toolsView">
+        <!-- Cable Sizing Calculator -->
+        <div class="tool-section">
+            <h3>Cable Sizing Calculator</h3>
+            <div>
+                <label>Current (A):</label><input type="number" id="calcCurrent" value="50"><br>
+                <label>Voltage (V):</label><input type="number" id="calcVoltage" value="415"><br>
+                <label>Length (m):</label><input type="number" id="calcLength" value="100"><br>
+                <label>Install Method:</label>
+                <select id="calcInstall">
+                    <option>Cable tray (spaced)</option>
+                    <option>Cable tray (touching)</option>
+                    <option>Enclosed (conduit/trunking)</option>
+                    <option>Direct buried</option>
+                    <option>In air (free)</option>
+                </select><br>
+                <label>Ambient Temp (°C):</label><input type="number" id="calcTemp" value="40"><br>
+                <label>Grouped Circuits:</label><input type="number" id="calcGrouped" value="1"><br>
+                <label>Max VD (%):</label><input type="number" id="calcMaxVD" value="5" step="0.5"><br>
+                <div class="tb-btn" onclick="runCalc()">Calculate</div>
+            </div>
+            <div class="calc-result" id="calcResult">Enter values and click Calculate.</div>
+        </div>
+
+        <!-- Project Defaults -->
+        <div class="tool-section">
+            <h3>Project Defaults</h3>
+            <div>
+                <label>Default LV Voltage (V):</label><input type="number" id="defLV" value="415"><br>
+                <label>Default MV Voltage (V):</label><input type="number" id="defMV" value="11000"><br>
+                <label>Ambient Temp (°C):</label><input type="number" id="defTemp" value="40"><br>
+                <label>Max Voltage Drop (%):</label><input type="number" id="defMaxVD" value="5" step="0.5"><br>
+                <label>Install Method:</label>
+                <select id="defInstall">
+                    <option>Cable tray (spaced)</option>
+                    <option>Cable tray (touching)</option>
+                    <option>Enclosed (conduit/trunking)</option>
+                    <option>Direct buried</option>
+                    <option>In air (free)</option>
+                </select><br>
+                <label>Soil Resistivity (°C·m/W):</label><input type="number" id="defSoil" value="1.0" step="0.1"><br>
+                <label>Burial Depth (m):</label><input type="number" id="defBurial" value="0.5" step="0.1"><br>
+                <div class="tb-btn" onclick="saveDefaults()">Apply & Resize All</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Status Bar -->
+<div id="statusBar">
+    <div class="status-panel" id="statusText">Ready — Open an Electrical Load List to begin</div>
+    <div class="status-panel" id="statusCount">0 cables</div>
+    <div class="status-panel" id="statusCost">$0</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Cable Schedule — Frontend Logic
+   ═══════════════════════════════════════════════════════════ */
+
+let allItems = [];
+let filteredItems = [];
+let sortField = 'id';
+let sortDir = 'asc';
+let editingCell = null;
+let projectInfo = {};
+
+const EDITABLE_FIELDS = {
+    'tag': 'text', 'description': 'text', 'area': 'text',
+    'cable_from': 'text', 'cable_to': 'text', 'cable_route': 'text',
+    'voltage': 'number', 'motor_kw': 'number', 'motor_current': 'number',
+    'pf': 'number', 'cable_mm2': 'select_size', 'cable_length': 'number',
+    'cores': 'select_cores', 'install_method': 'select_install',
+    'num_grouped': 'number', 'ambient_temp': 'number', 'notes': 'text',
+};
+
+const CABLE_SIZES = [1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630];
+const CORE_OPTIONS = ['1C','2C','3C','3C+E','4C','4C+E','5C','7C','12C','19C','27C'];
+const INSTALL_OPTIONS = [
+    'Enclosed (conduit/trunking)','Cable tray (touching)',
+    'Cable tray (spaced)','Direct buried','In air (free)'
+];
+
+function esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ── Tab Switching ── */
+function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t =>
+        t.classList.toggle('active', t.dataset.tab === tab));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(tab + 'View').classList.add('active');
+
+    if (tab === 'summary') loadSummary();
+    if (tab === 'standards') loadStandards();
+}
+
+/* ── API Calls ── */
+function doImport() {
+    pywebview.api.import_el_list().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'cancelled') return;
+        if (data.status === 'error') { alert('Import Error:\n\n' + data.message); return; }
+        allItems = data.items;
+        projectInfo = data.project_info || {};
+        updateProjectBanner();
+        populateFilters();
+        applyFilters();
+        updateToolbarInfo();
+        setStatus('Imported ' + data.total + ' cables from ' + (projectInfo.source_file || 'file'));
+    });
+}
+
+function addItem() {
+    pywebview.api.add_item().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') { allItems = data.items; applyFilters(); updateToolbarInfo(); }
+    });
+}
+
+function deleteSelected() {
+    const ids = allItems.filter(i => i.selected).map(i => i.id);
+    if (!ids.length) { alert('No items selected.'); return; }
+    if (!confirm('Delete ' + ids.length + ' selected cable(s)?')) return;
+    pywebview.api.delete_items(JSON.stringify(ids)).then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') { allItems = data.items; applyFilters(); updateToolbarInfo(); }
+    });
+}
+
+function resizeAll() {
+    pywebview.api.resize_all().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') {
+            allItems = data.items;
+            applyFilters();
+            setStatus('All cables re-sized');
+        }
+    });
+}
+
+function exportCSV() {
+    pywebview.api.export_csv().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') setStatus('Exported CSV: ' + data.path);
+    });
+}
+
+function exportExcel() {
+    pywebview.api.export_excel().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') setStatus('Exported Excel: ' + data.path);
+    });
+}
+
+function exportHTML() {
+    pywebview.api.export_html_report().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') setStatus('Exported Report: ' + data.path);
+    });
+}
+
+/* ── Filtering ── */
+function populateFilters() {
+    const areas = [...new Set(allItems.map(i => i.area).filter(Boolean))].sort();
+    const swbs = [...new Set(allItems.map(i => i.switchboard).filter(Boolean))].sort();
+    const volts = [...new Set(allItems.map(i => i.voltage))].sort((a,b) => a-b);
+    const sizes = [...new Set(allItems.map(i => i.cable_mm2))].sort((a,b) => a-b);
+
+    fillSelect('filterArea', areas);
+    fillSelect('filterSwb', swbs);
+    fillSelect('filterVoltage', volts.map(String));
+    fillSelect('filterSize', sizes.map(s => s + 'mm²'));
+}
+
+function fillSelect(id, opts) {
+    const sel = document.getElementById(id);
+    const val = sel.value;
+    sel.innerHTML = '<option value="">All</option>';
+    opts.forEach(o => { sel.innerHTML += `<option value="${esc(o)}">${esc(o)}</option>`; });
+    sel.value = val;
+}
+
+function applyFilters() {
+    const search = document.getElementById('filterSearch').value.toLowerCase();
+    const area = document.getElementById('filterArea').value;
+    const swb = document.getElementById('filterSwb').value;
+    const volt = document.getElementById('filterVoltage').value;
+    const size = document.getElementById('filterSize').value;
+    const issue = document.getElementById('filterIssue').value;
+
+    filteredItems = allItems.filter(c => {
+        if (search && !(c.tag + ' ' + c.description).toLowerCase().includes(search)) return false;
+        if (area && c.area !== area) return false;
+        if (swb && c.switchboard !== swb) return false;
+        if (volt && String(c.voltage) !== volt) return false;
+        if (size && (c.cable_mm2 + 'mm²') !== size) return false;
+        if (issue === 'vd_fail' && c.vd_ok) return false;
+        if (issue === 'ccc_fail' && c.ccc_ok) return false;
+        if (issue === 'any_fail' && c.vd_ok && c.ccc_ok) return false;
+        return true;
+    });
+
+    sortItems();
+    renderTable();
+    updateStatusBar();
+}
+
+function sortBy(field) {
+    if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else { sortField = field; sortDir = 'asc'; }
+    sortItems();
+    renderTable();
+}
+
+function sortItems() {
+    const numFields = ['id','voltage','motor_kw','motor_current','pf','cable_mm2',
+        'cable_length','derating_factor','ccc_derated','vd_percent','total_cost'];
+    const isNum = numFields.includes(sortField);
+    filteredItems.sort((a, b) => {
+        let va = a[sortField], vb = b[sortField];
+        if (isNum) { va = Number(va) || 0; vb = Number(vb) || 0; }
+        else { va = String(va || ''); vb = String(vb || ''); }
+        let cmp = isNum ? va - vb : va.localeCompare(vb);
+        return sortDir === 'desc' ? -cmp : cmp;
+    });
+}
+
+/* ── Render Table ── */
+function renderTable() {
+    const tbody = document.getElementById('cableBody');
+    let html = '';
+
+    let totalLength = 0, totalCost = 0, totalWeight = 0;
+
+    filteredItems.forEach(c => {
+        const sel = c.selected ? ' selected' : '';
+        const mv = c.is_mv ? ' mv-row' : '';
+        const vdFail = !c.vd_ok ? ' vd-fail' : '';
+        const cccFail = !c.ccc_ok ? ' ccc-fail' : '';
+
+        totalLength += c.cable_length;
+        totalCost += c.total_cost;
+        totalWeight += c.total_weight;
+
+        html += `<tr class="${sel}${mv}${vdFail}${cccFail}" data-id="${c.id}"
+            onclick="toggleSelect(event, ${c.id})">
+            <td><input type="checkbox" ${c.selected ? 'checked' : ''}
+                onclick="event.stopPropagation(); toggleSelect(event, ${c.id})"></td>
+            <td>${esc(c.cable_id)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'tag')">${esc(c.tag)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'description')" title="${esc(c.description)}">${esc((c.description||'').substring(0,30))}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'area')">${esc(c.area)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'cable_from')">${esc(c.cable_from)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'cable_to')">${esc(c.cable_to)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'voltage')">${c.voltage}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'motor_kw')">${c.motor_kw}</td>
+            <td>${c.motor_current}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'cores')">${esc(c.cores)}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'cable_mm2')"
+                style="font-weight:bold;color:#0a246a">${c.cable_mm2}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'cable_length')">${c.cable_length}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'install_method')"
+                title="${esc(c.install_method)}">${esc((c.install_method||'').substring(0,12))}</td>
+            <td>${c.derating_factor}</td>
+            <td class="ccc-cell">${c.ccc_derated}</td>
+            <td class="vd-cell">${c.vd_percent}%</td>
+            <td>$${Number(c.total_cost).toLocaleString()}</td>
+            <td class="editable" ondblclick="startEdit(this,${c.id},'notes')">${esc(c.notes)}</td>
+        </tr>`;
+    });
+
+    // Totals row
+    if (filteredItems.length > 0) {
+        html += `<tr class="totals-row">
+            <td></td><td></td><td></td><td colspan="2">TOTALS (${filteredItems.length} cables)</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            <td>${totalLength.toFixed(0)}m</td><td></td><td></td><td></td><td></td>
+            <td>$${totalCost.toLocaleString()}</td><td></td>
+        </tr>`;
+    }
+
+    tbody.innerHTML = html;
+}
+
+/* ── Selection ── */
+function toggleSelect(e, id) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const item = allItems.find(i => i.id === id);
+    if (item) {
+        item.selected = !item.selected;
+        renderTable();
+    }
+}
+
+function toggleSelectAll() {
+    const checked = document.getElementById('selectAll').checked;
+    filteredItems.forEach(c => { c.selected = checked; });
+    renderTable();
+}
+
+/* ── Inline Editing ── */
+function startEdit(td, itemId, field) {
+    if (editingCell) commitEdit();
+    const item = allItems.find(i => i.id === itemId);
+    if (!item) return;
+    const type = EDITABLE_FIELDS[field];
+    if (!type) return;
+
+    editingCell = { td, itemId, field };
+    const val = item[field] || '';
+
+    if (type === 'select_size') {
+        td.innerHTML = `<select onblur="commitEdit()" onchange="commitEdit()">
+            ${CABLE_SIZES.map(s => `<option value="${s}" ${s==val?'selected':''}>${s}</option>`).join('')}
+        </select>`;
+    } else if (type === 'select_cores') {
+        td.innerHTML = `<select onblur="commitEdit()" onchange="commitEdit()">
+            ${CORE_OPTIONS.map(s => `<option ${s==val?'selected':''}>${s}</option>`).join('')}
+        </select>`;
+    } else if (type === 'select_install') {
+        td.innerHTML = `<select onblur="commitEdit()" onchange="commitEdit()">
+            ${INSTALL_OPTIONS.map(s => `<option ${s==val?'selected':''}>${s}</option>`).join('')}
+        </select>`;
+    } else {
+        const inputType = type === 'number' ? 'number' : 'text';
+        td.innerHTML = `<input type="${inputType}" value="${esc(val)}"
+            onblur="commitEdit()" onkeydown="if(event.key==='Enter')commitEdit();if(event.key==='Escape'){editingCell=null;applyFilters();}">`;
+    }
+    const el = td.querySelector('input, select');
+    if (el) { el.focus(); if (el.select) el.select(); }
+}
+
+function commitEdit() {
+    if (!editingCell) return;
+    const { td, itemId, field } = editingCell;
+    const el = td.querySelector('input, select');
+    if (!el) { editingCell = null; return; }
+    const value = el.value;
+    editingCell = null;
+
+    pywebview.api.update_item(itemId, field, value).then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') {
+            const idx = allItems.findIndex(i => i.id === itemId);
+            if (idx >= 0) allItems[idx] = data.item;
+            applyFilters();
+            updateToolbarInfo();
+        }
+    });
+}
+
+/* ── Bulk Edit ── */
+function showBulk() {
+    const ids = allItems.filter(i => i.selected).map(i => i.id);
+    if (!ids.length) { alert('Select items first (click rows).'); return; }
+
+    const field = prompt(
+        'Bulk edit field:\n\n' +
+        '1 = Install Method\n2 = Ambient Temp\n3 = Grouped Circuits\n' +
+        '4 = Cable Length\n5 = Notes\n\nEnter number:');
+    if (!field) return;
+
+    const fieldMap = {'1':'install_method','2':'ambient_temp','3':'num_grouped','4':'cable_length','5':'notes'};
+    const f = fieldMap[field];
+    if (!f) { alert('Invalid selection.'); return; }
+
+    let value;
+    if (f === 'install_method') {
+        value = prompt('Install method:\n1=Conduit  2=Tray(touching)  3=Tray(spaced)  4=Buried  5=Air');
+        const methods = {'1':'Enclosed (conduit/trunking)','2':'Cable tray (touching)',
+            '3':'Cable tray (spaced)','4':'Direct buried','5':'In air (free)'};
+        value = methods[value];
+    } else {
+        value = prompt('Enter value for ' + f + ':');
+    }
+    if (value === null || value === undefined) return;
+
+    pywebview.api.bulk_update(JSON.stringify(ids), f, value).then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') {
+            allItems = data.items;
+            applyFilters();
+            updateToolbarInfo();
+            setStatus('Bulk updated ' + ids.length + ' items');
+        }
+    });
+}
+
+/* ── Summary Tab ── */
+function loadSummary() {
+    pywebview.api.get_summary().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status !== 'ok') return;
+        const s = data.summary;
+        if (!s || !s.total_cables) {
+            document.getElementById('summaryView').innerHTML = '<p style="padding:20px">No data loaded. Import an EL List first.</p>';
+            return;
+        }
+
+        let html = `
+        <h2 class="section">Project Overview</h2>
+        <div class="summary-cards">
+            <div class="summary-card"><div class="val">${s.total_cables}</div><div class="label">Total Cables</div></div>
+            <div class="summary-card"><div class="val">${s.lv_count} / ${s.mv_count}</div><div class="label">LV / MV</div></div>
+            <div class="summary-card"><div class="val">${s.total_length_km} km</div><div class="label">Total Length</div></div>
+            <div class="summary-card"><div class="val">${s.total_weight_t} t</div><div class="label">Total Weight</div></div>
+            <div class="summary-card"><div class="val">$${Number(s.total_cost).toLocaleString()}</div><div class="label">Budget Cost</div></div>
+            <div class="summary-card" style="${s.vd_violations?'border-color:#c00':''}"">
+                <div class="val" style="${s.vd_violations?'color:#c00':''}">${s.vd_violations}</div><div class="label">VD Violations</div></div>
+        </div>
+
+        <h2 class="section">By Cable Size</h2>
+        <table class="summary-table"><tr><th>Size</th><th>Qty</th><th>Total Length (m)</th><th>Total Cost ($)</th></tr>`;
+
+        for (const [sz, d] of Object.entries(s.by_size || {}).sort()) {
+            html += `<tr><td>${esc(sz)}</td><td>${d.count}</td><td>${d.total_length.toFixed(0)}</td><td>$${Number(d.total_cost).toLocaleString()}</td></tr>`;
+        }
+        html += '</table>';
+
+        html += `<h2 class="section">By Process Area</h2>
+        <table class="summary-table"><tr><th>Area</th><th>Cables</th><th>Length (m)</th><th>Weight (kg)</th><th>Cost ($)</th></tr>`;
+        for (const [area, d] of Object.entries(s.by_area || {}).sort()) {
+            html += `<tr><td>${esc(area)}</td><td>${d.count}</td><td>${d.length.toFixed(0)}</td><td>${d.weight.toFixed(0)}</td><td>$${Number(d.cost).toLocaleString()}</td></tr>`;
+        }
+        html += '</table>';
+
+        html += `<h2 class="section">Drum Schedule (Procurement)</h2>
+        <table class="summary-table"><tr><th>Size</th><th>Total (m)</th><th>Drums</th><th>$/m</th><th>Cost ($)</th></tr>`;
+        for (const [sz, d] of Object.entries(s.drum_schedule || {}).sort()) {
+            html += `<tr><td>${esc(sz)}</td><td>${d.total_m}</td><td>${esc(d.drums)}</td><td>$${d.cost_per_m}</td><td>$${Number(d.total_cost).toLocaleString()}</td></tr>`;
+        }
+        html += '</table>';
+
+        html += `<h2 class="section">By Switchboard</h2>
+        <table class="summary-table"><tr><th>Switchboard</th><th>Feeders</th><th>Total kW</th><th>Max Feeder (A)</th></tr>`;
+        for (const [swb, d] of Object.entries(s.by_switchboard || {}).sort()) {
+            html += `<tr><td>${esc(swb)}</td><td>${d.count}</td><td>${d.total_kw.toFixed(1)}</td><td>${d.max_current.toFixed(1)}</td></tr>`;
+        }
+        html += '</table>';
+
+        document.getElementById('summaryView').innerHTML = html;
+    });
+}
+
+/* ── Standards Tab ── */
+function loadStandards() {
+    pywebview.api.get_standards_data().then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status !== 'ok') return;
+
+        let html = `<h2 class="section">AS/NZS 3008 — Current-Carrying Capacity (Cu XLPE, 3-Phase, 40°C)</h2>
+        <table class="summary-table"><tr><th>mm²</th><th>Conduit (A)</th><th>Tray (A)</th><th>Buried (A)</th><th>Air (A)</th><th>VD (mV/A/m)</th><th>OD (mm)</th><th>Weight (kg/m)</th><th>Cost ($/m)</th></tr>`;
+        data.ccc_table.forEach(r => {
+            html += `<tr><td><b>${r.mm2}</b></td><td>${r.conduit}</td><td>${r.tray}</td><td>${r.buried}</td><td>${r.air}</td><td>${r.vd_mvam}</td><td>${r.od_mm}</td><td>${r.weight_kgm}</td><td>$${r.cost_m}</td></tr>`;
+        });
+        html += '</table>';
+
+        html += `<h2 class="section">Temperature Derating Factors</h2>
+        <table class="summary-table"><tr><th>Ambient (°C)</th><th>Factor</th></tr>`;
+        data.temp_derating.forEach(r => {
+            html += `<tr><td>${r.temp}°C</td><td>${r.factor}</td></tr>`;
+        });
+        html += '</table>';
+
+        html += `<h2 class="section">Grouping Derating Factors</h2>
+        <table class="summary-table"><tr><th>No. Circuits</th><th>Factor</th></tr>`;
+        data.group_derating.forEach(r => {
+            html += `<tr><td>${r.circuits}</td><td>${r.factor}</td></tr>`;
+        });
+        html += '</table>';
+
+        document.getElementById('standardsView').innerHTML = html;
+    });
+}
+
+/* ── Cable Sizing Calculator ── */
+function runCalc() {
+    const current = document.getElementById('calcCurrent').value;
+    const voltage = document.getElementById('calcVoltage').value;
+    const length = document.getElementById('calcLength').value;
+    const install = document.getElementById('calcInstall').value;
+    const temp = document.getElementById('calcTemp').value;
+    const grouped = document.getElementById('calcGrouped').value;
+    const maxVD = document.getElementById('calcMaxVD').value;
+
+    pywebview.api.calculate_cable(current, voltage, length, install, temp, grouped, maxVD).then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        const el = document.getElementById('calcResult');
+        if (data.status === 'error') {
+            el.textContent = 'ERROR: ' + data.message;
+            return;
+        }
+        const c = data.result;
+        el.textContent =
+            `CABLE SIZING RESULT\n` +
+            `═══════════════════════════════════════\n` +
+            `Selected Size:    ${c.cable_mm2} mm² Cu XLPE\n` +
+            `CCC (raw):        ${c.ccc_raw} A\n` +
+            `Derating Factor:  ${c.derating_factor}\n` +
+            `CCC (derated):    ${c.ccc_derated} A  ${c.ccc_ok ? '[OK]' : '[FAIL]'}\n` +
+            `Voltage Drop:     ${c.vd_volts} V  (${c.vd_percent}%)  ${c.vd_ok ? '[OK]' : '[FAIL]'}\n` +
+            `───────────────────────────────────────\n` +
+            `Cable OD:         ${c.od_mm} mm\n` +
+            `Weight:           ${c.weight_kgm} kg/m\n` +
+            `Budget Cost:      $${c.cost_m}/m  ($${Number(c.total_cost).toLocaleString()} total)`;
+    });
+}
+
+/* ── Project Defaults ── */
+function saveDefaults() {
+    const defaults = {
+        voltage_lv: document.getElementById('defLV').value,
+        voltage_mv: document.getElementById('defMV').value,
+        ambient_temp: document.getElementById('defTemp').value,
+        max_vd_percent: document.getElementById('defMaxVD').value,
+        install_method: document.getElementById('defInstall').value,
+        soil_resistivity: document.getElementById('defSoil').value,
+        burial_depth: document.getElementById('defBurial').value,
+    };
+    pywebview.api.update_defaults(JSON.stringify(defaults)).then(r => {
+        const data = typeof r === 'string' ? JSON.parse(r) : r;
+        if (data.status === 'ok') {
+            allItems = data.items;
+            applyFilters();
+            updateToolbarInfo();
+            setStatus('Defaults saved — all cables re-sized');
+        }
+    });
+}
+
+/* ── UI Helpers ── */
+function updateProjectBanner() {
+    const banner = document.getElementById('projectBanner');
+    if (projectInfo.source_file) {
+        let text = `<b>Source:</b> ${esc(projectInfo.source_file)}`;
+        if (projectInfo.project_name) text += ` &nbsp;|&nbsp; <b>Project:</b> ${esc(projectInfo.project_name)}`;
+        if (projectInfo.project_number) text += ` &nbsp;|&nbsp; <b>No:</b> ${esc(projectInfo.project_number)}`;
+        banner.innerHTML = text;
+        banner.style.display = 'block';
+    }
+}
+
+function updateToolbarInfo() {
+    const total = allItems.length;
+    const totalCost = allItems.reduce((s, c) => s + c.total_cost, 0);
+    const totalLen = allItems.reduce((s, c) => s + c.cable_length, 0);
+    const issues = allItems.filter(c => !c.vd_ok || !c.ccc_ok).length;
+
+    document.getElementById('toolbarInfo').innerHTML =
+        `<span><b>${total}</b> cables</span>` +
+        `<span><b>${(totalLen/1000).toFixed(1)}</b> km</span>` +
+        `<span><b>$${totalCost.toLocaleString()}</b></span>` +
+        (issues ? `<span style="color:#c00"><b>${issues}</b> issues</span>` : '');
+}
+
+function updateStatusBar() {
+    document.getElementById('statusCount').textContent = filteredItems.length + ' / ' + allItems.length + ' cables';
+    const cost = filteredItems.reduce((s, c) => s + c.total_cost, 0);
+    document.getElementById('statusCost').textContent = '$' + cost.toLocaleString();
+}
+
+function setStatus(msg) {
+    document.getElementById('statusText').textContent = msg;
+}
+</script>
+</body>
+</html>
